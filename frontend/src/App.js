@@ -1,52 +1,72 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import React, { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import axios from 'axios';
+import '@/App.css';
+import Login from '@/pages/Login';
+import Dashboard from '@/pages/Dashboard';
+import VendorNetwork from '@/pages/VendorNetwork';
+import PassengerData from '@/pages/PassengerData';
+import DefenseCenter from '@/pages/DefenseCenter';
+import Reports from '@/pages/Reports';
+import ThreatIntel from '@/pages/ThreatIntel';
+import Training from '@/pages/Training';
+import Messages from '@/pages/Messages';
+import { Toaster } from '@/components/ui/sonner';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
+export const axiosInstance = axios.create({
+  baseURL: API,
+});
 
 function App() {
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(localStorage.getItem('token'));
+
+  useEffect(() => {
+    if (token) {
+      axiosInstance.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      const savedUser = localStorage.getItem('user');
+      if (savedUser) {
+        setUser(JSON.parse(savedUser));
+      }
+    }
+  }, [token]);
+
+  const handleLogin = (token, user) => {
+    setToken(token);
+    setUser(user);
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(user));
+    axiosInstance.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+  };
+
+  const handleLogout = () => {
+    setToken(null);
+    setUser(null);
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    delete axiosInstance.defaults.headers.common['Authorization'];
+  };
+
   return (
     <div className="App">
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          <Route path="/login" element={!token ? <Login onLogin={handleLogin} /> : <Navigate to="/dashboard" />} />
+          <Route path="/dashboard" element={token ? <Dashboard user={user} onLogout={handleLogout} /> : <Navigate to="/login" />} />
+          <Route path="/vendors" element={token ? <VendorNetwork user={user} onLogout={handleLogout} /> : <Navigate to="/login" />} />
+          <Route path="/passenger-data" element={token ? <PassengerData user={user} onLogout={handleLogout} /> : <Navigate to="/login" />} />
+          <Route path="/defense" element={token ? <DefenseCenter user={user} onLogout={handleLogout} /> : <Navigate to="/login" />} />
+          <Route path="/reports" element={token ? <Reports user={user} onLogout={handleLogout} /> : <Navigate to="/login" />} />
+          <Route path="/threats" element={token ? <ThreatIntel user={user} onLogout={handleLogout} /> : <Navigate to="/login" />} />
+          <Route path="/training" element={token ? <Training user={user} onLogout={handleLogout} /> : <Navigate to="/login" />} />
+          <Route path="/messages" element={token ? <Messages user={user} onLogout={handleLogout} /> : <Navigate to="/login" />} />
+          <Route path="/" element={<Navigate to={token ? "/dashboard" : "/login"} />} />
         </Routes>
       </BrowserRouter>
+      <Toaster position="top-right" />
     </div>
   );
 }
